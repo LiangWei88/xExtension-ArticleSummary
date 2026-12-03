@@ -16,6 +16,8 @@ This extension for FreshRSS allows users to generate summaries of articles using
 - **Content Security Policy**: Configured to allow API requests to external endpoints.
 - **Internationalization (i18n)**: Supports English, Simplified Chinese (zh-CN), and Traditional Chinese (zh-TW) languages.
 - **Default Prompt and Placeholder**: Provides language-specific default prompts and input placeholders if no custom prompt is set.
+- **Auto-Summarize on Open**: An option to automatically start summarizing as soon as an article is opened in the normal view, with duplicate-request protection (switching away and back does not re-summarize).
+- **Feed Blacklist**: Exclude specific feeds (by name) from automatic summarization; the manual summarize button still works for them.
 
 ## Installation
 
@@ -31,6 +33,8 @@ To configure the extension, follow these steps:
 2. **API Key**: Provide your API key for authentication.
 3. **Model Name**: Specify the model name you wish to use for summarization (e.g., `gpt-3.5-turbo`).
 4. **Prompt**: Add a prompt that will be included before the article content when sending the request to the API.
+5. **Auto-summarize when an article is opened**: Enable this to auto-start summarizing when opening an article in the normal view (off by default).
+6. **Auto-summary blacklist**: One feed name per line; a feed whose name exactly matches a line (case-insensitive, trimmed) is not auto-summarized. The manual button is unaffected.
 
 ## Usage
 

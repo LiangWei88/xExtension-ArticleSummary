@@ -209,6 +209,25 @@
   color: #ef4444;
 }
 
+/* Configuration page helpers */
+.oai-form .checkbox-label,
+label.checkbox-label {
+  display: block;
+  margin-top: 1em;
+  cursor: pointer;
+}
+
+label.checkbox-label input[type="checkbox"] {
+  margin-right: 0.4em;
+  vertical-align: middle;
+}
+
+p.help {
+  font-size: 0.85em;
+  opacity: 0.75;
+  margin: 0.2em 0 0.8em;
+}
+
 @keyframes spin {
   to { transform: rotate(360deg); }
 }

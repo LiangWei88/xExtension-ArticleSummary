@@ -162,6 +162,10 @@ function lastReasoningLine(reasoning) {
 function updateReasoningLine(container, reasoning, done) {
   var line = ensureReasoningLine(container);
 
+  // Any upstream response (thinking or answer) supersedes the "loading" text.
+  // 上游一旦有响应（思考或正文），就不再显示“加载中…”。
+  clearLoadingText(container);
+
   // Start the clock on first sight of reasoning text.
   // 首次出现思考文本时开始计时。
   if (line._startedAt === undefined) {
@@ -197,6 +201,25 @@ function updateReasoningLine(container, reasoning, done) {
     setTimeout(finish, remainingMs);
   } else {
     finish();
+  }
+}
+
+/**
+ * Remove the placeholder "loading…" text from the answer area.
+ * Called as soon as the upstream starts sending anything (thinking or answer).
+ * 清除正文区的“加载中…”占位文本；上游一旦有响应即调用。
+ *
+ * @param {HTMLElement} container - The summary container element
+ */
+function clearLoadingText(container) {
+  var content = container.querySelector('.oai-summary-content');
+  if (!content) {
+    return;
+  }
+  // Only clear the placeholder, never real summary content.
+  // 只清除占位文本，绝不清除真实总结内容。
+  if (!content.dataset.hasAnswer) {
+    content.textContent = '';
   }
 }
 
@@ -237,6 +260,9 @@ function setOaiState(container, statusType, statusMsg, summaryText) {
     container.classList.add('oai-loading');
     container.classList.remove('oai-error');
     content.innerHTML = statusMsg;
+    // New run: forget any previous answer marker so the placeholder can be cleared.
+    // 新一次请求：清除上次的正文标记，保证占位文本能被正常清除。
+    delete content.dataset.hasAnswer;
     button.disabled = true;
   } else if (statusType === 2) {
     // Error state
@@ -253,6 +279,15 @@ function setOaiState(container, statusType, statusMsg, summaryText) {
     // 流式/成功状态：流未结束前不要移除 oai-loading，
     // 否则流式过程中可再次点击导致重复请求。
     container.classList.remove('oai-error');
+
+    // Real content is arriving: drop the "loading…" placeholder.
+    // 真实内容到达：移除“加载中…”占位文本。
+    if (summaryText) {
+      content.dataset.hasAnswer = '1';
+    } else {
+      clearLoadingText(container);
+    }
+
     if (statusMsg === 'finish') {
       container.classList.remove('oai-loading');
       button.disabled = false;
@@ -464,6 +499,10 @@ async function sendOpenAIRequest(container, oaiParams) {
                 text += delta.content;
                 // Update the summary content
                 // 更新总结内容
+                var contentEl = container.querySelector('.oai-summary-content');
+                if (contentEl) {
+                  contentEl.dataset.hasAnswer = '1';
+                }
                 setOaiState(container, 0, null, marked.parse(text));
               }
             }
