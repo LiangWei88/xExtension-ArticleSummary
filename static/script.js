@@ -71,6 +71,151 @@ function maybeAutoSummarize(fluxEl) {
   summarizeButtonClick(btn);
 }
 
+
+/**
+ * Create (once) the single-line "thinking" status row above the summary.
+ * Layout: 💭 <spinner> 思考中… 1.5s  <last reasoning line>
+ * 在总结正文上方创建（仅一次）单行思考状态条。
+ *
+ * @param {HTMLElement} container - The summary container element
+ * @returns {HTMLElement} The reasoning row element
+ */
+function ensureReasoningLine(container) {
+  var line = container.querySelector('.oai-reasoning-line');
+  if (line) {
+    return line;
+  }
+  line = document.createElement('div');
+  line.className = 'oai-reasoning-line';
+
+  // Header row (always visible, clickable) + collapsible body.
+  // 头部行（始终可见、可点击）+ 可折叠的正文区。
+  line.innerHTML =
+    '<div class="oai-reasoning-head">'
+    + '<span class="oai-reasoning-icon">💭</span>'
+    + '<span class="oai-reasoning-spinner"></span>'
+    + '<span class="oai-reasoning-label"></span>'
+    + '<span class="oai-reasoning-text"></span>'
+    + '<span class="oai-reasoning-toggle">▸</span>'
+    + '</div>'
+    + '<div class="oai-reasoning-body"></div>';
+
+  // Clicking anywhere on the header toggles the body.
+  // Stop propagation so FreshRSS does not collapse the whole article.
+  // 点击头部任意位置切换展开；阻止冒泡以免 FreshRSS 折叠整篇文章。
+  var head = line.querySelector('.oai-reasoning-head');
+  head.addEventListener('click', function (e) {
+    e.preventDefault();
+    e.stopPropagation();
+    toggleReasoning(line);
+  }, false);
+
+  // Keep it above the answer.
+  // 保持在正文上方。
+  var content = container.querySelector('.oai-summary-content');
+  if (content) {
+    container.insertBefore(line, content);
+  } else {
+    container.appendChild(line);
+  }
+  return line;
+}
+
+/**
+ * Toggle the collapsible reasoning body.
+ * 切换思考区展开/折叠。
+ *
+ * @param {HTMLElement} line - The reasoning line element
+ */
+function toggleReasoning(line) {
+  var open = !line.classList.contains('oai-reasoning-open');
+  line.classList.toggle('oai-reasoning-open', open);
+  line.querySelector('.oai-reasoning-toggle').textContent = open ? '▾' : '▸';
+}
+
+/**
+ * Take the last non-empty line of accumulated reasoning text.
+ * 取思考文本的最后一个非空行。
+ *
+ * @param {string} reasoning
+ * @returns {string}
+ */
+function lastReasoningLine(reasoning) {
+  var lines = String(reasoning).split(/\r?\n/);
+  for (var i = lines.length - 1; i >= 0; i--) {
+    var line = lines[i].trim();
+    if (line) {
+      return line;
+    }
+  }
+  return '';
+}
+
+/**
+ * Update the single-line thinking row.
+ * 更新单行思考状态条。
+ *
+ * @param {HTMLElement} container - The summary container element
+ * @param {string} reasoning - Accumulated reasoning_content
+ * @param {boolean} done - True once the answer started (stop the spinner/timer)
+ */
+function updateReasoningLine(container, reasoning, done) {
+  var line = ensureReasoningLine(container);
+
+  // Start the clock on first sight of reasoning text.
+  // 首次出现思考文本时开始计时。
+  if (line._startedAt === undefined) {
+    line._startedAt = Date.now();
+  }
+
+  var label = line.querySelector('.oai-reasoning-label');
+  var textEl = line.querySelector('.oai-reasoning-text');
+  var bodyEl = line.querySelector('.oai-reasoning-body');
+  var elapsed = (Date.now() - line._startedAt) / 1000;
+
+  label.textContent = (done ? '思考了 ' : '思考中… ') + elapsed.toFixed(1) + 's';
+  textEl.textContent = lastReasoningLine(reasoning);
+  // Full thinking text goes into the collapsible body.
+  // 完整思考内容写入可折叠区域。
+  bodyEl.textContent = reasoning;
+  line.style.display = '';
+
+  if (!done) {
+    return;
+  }
+
+  // Freeze the spinner but keep the row visible. Enforce a 1s minimum so a
+  // very fast model does not make the row flash by unseen.
+  // 定格 spinner 但保留该行；不足 1 秒则延后定格，避免一闪而过。
+  var finish = function () {
+    line.classList.add('oai-reasoning-done');
+    var frozen = (Date.now() - line._startedAt) / 1000;
+    label.textContent = '思考了 ' + frozen.toFixed(1) + 's';
+  };
+  var remainingMs = 1000 - (Date.now() - line._startedAt);
+  if (remainingMs > 0) {
+    setTimeout(finish, remainingMs);
+  } else {
+    finish();
+  }
+}
+
+/**
+ * Escape text for safe insertion as HTML.
+ * 转义文本以便安全插入 HTML。
+ *
+ * @param {string} s
+ * @returns {string}
+ */
+function escapeHtml(s) {
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 /**
  * Set the state of the AI summary component
  * 设置AI总结组件的状态
@@ -257,6 +402,8 @@ async function sendOpenAIRequest(container, oaiParams) {
     const reader = response.body.getReader();
     const decoder = new TextDecoder('utf-8');
     let text = '';
+    let reasoning = '';
+    let hasContent = false;
     let buffer = '';
 
     while (true) {
@@ -298,7 +445,22 @@ async function sendOpenAIRequest(container, oaiParams) {
             const json = JSON.parse(jsonString);
             if (json.choices && json.choices[0].delta) {
               const delta = json.choices[0].delta;
+              // Reasoning and answer are rendered in SEPARATE regions and both
+              // keep streaming in parallel — the answer never clears the
+              // reasoning row.
+              // 思考与正文分别渲染到独立区域，并行流式；正文不再清除思考。
+              if (delta.reasoning_content) {
+                reasoning += delta.reasoning_content;
+                updateReasoningLine(container, reasoning, hasContent);
+              }
               if (delta.content) {
+                if (!hasContent) {
+                  // First answer token: freeze the thinking timer, but keep the
+                  // row visible with its last line.
+                  // 正文第一个字到达：定格思考计时，但保留该行与末行文本。
+                  hasContent = true;
+                  updateReasoningLine(container, reasoning, true);
+                }
                 text += delta.content;
                 // Update the summary content
                 // 更新总结内容
