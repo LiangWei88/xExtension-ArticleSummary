@@ -39,6 +39,15 @@ final class ArticleSummaryExtension extends Minz_Extension
       FreshRSS_Context::$user_conf->oai_prompt = _t('ArticleSummary.config.default_prompt');
       FreshRSS_Context::$user_conf->save();
     }
+
+    // Initialize new settings once so they are persisted with sensible defaults.
+    // 首次初始化新设置的默认值并持久化。
+    if (is_null(FreshRSS_Context::$user_conf->attributeBool('oai_auto_summary')) &&
+        is_null(FreshRSS_Context::$user_conf->attributeString('oai_summary_blacklist'))) {
+      FreshRSS_Context::$user_conf->oai_auto_summary = false;
+      FreshRSS_Context::$user_conf->oai_summary_blacklist = '';
+      FreshRSS_Context::$user_conf->save();
+    }
     
     // Append static resources
     // 附加静态资源
@@ -80,11 +89,18 @@ final class ArticleSummaryExtension extends Minz_Extension
     $errorText = _t('ArticleSummary.status.error');
     $requestFailedText = _t('ArticleSummary.status.request_failed');
 
+    // Whether this article is eligible for automatic summarization when opened.
+    // The frontend only auto-triggers when this data attribute is "1".
+    // 该文章是否可在被打开时自动总结；前端仅在 data-auto="1" 时自动触发。
+    $auto = $this->isAutoSummaryEnabled($entry) ? '1' : '0';
+
     // Add summary button and container to article content with translated texts as data attributes
     // 向文章内容添加总结按钮和容器，并将翻译文本作为data属性
     $entry->_content(
       '<div class="oai-summary-wrap">'
       . '<button data-request="' . $url_summary . '" '
+      . 'data-auto="' . $auto . '" '
+      . 'data-entry="' . htmlspecialchars($entry->id(), ENT_QUOTES, 'UTF-8') . '" '
       . 'data-summarize-text="' . $summarizeText . '" '
       . 'data-loading-text="' . $loadingText . '" '
       . 'data-error-text="' . $errorText . '" '
@@ -96,6 +112,82 @@ final class ArticleSummaryExtension extends Minz_Extension
     );
     
     return $entry;
+  }
+
+  /**
+   * Check whether the given entry should be auto-summarized when opened.
+   * Requires the "auto summarize on open" setting to be enabled and the
+   * entry's feed name not to be present in the blacklist.
+   * 判断给定文章是否应在被打开时自动总结：需开启“打开文章自动总结”且其来源不在黑名单中。
+   */
+  public function isAutoSummaryEnabled(FreshRSS_Entry $entry): bool
+  {
+    $userConf = FreshRSS_Context::$user_conf;
+    if ($userConf === null) {
+      return false;
+    }
+
+    // NOTE: Do NOT use empty() / isset() on Minz_Configuration properties.
+    // Minz_Configuration only implements __get/__set (no __isset), so empty()
+    // always returns true for these magic properties.
+    // 注意：不要对 Minz_Configuration 的属性使用 empty()/isset()。
+    // 它只实现了 __get/__set（没有 __isset），因此 empty() 对这些魔术属性恒为 true。
+    if ($userConf->attributeBool('oai_auto_summary') !== true) {
+      return false;
+    }
+
+    $feed = $entry->feed();
+    if ($feed === null) {
+      return false;
+    }
+
+    $blacklist = $userConf->attributeString('oai_summary_blacklist') ?? '';
+    return !self::feedNameInBlacklist($feed->name(true), $blacklist);
+  }
+
+  /**
+   * Return true if the feed name matches any line of the blacklist.
+   * Matching is per line, trimmed, case-insensitive and requires an exact
+   * equality with the feed name.
+   * 判断来源名称是否命中黑名单：逐行、去首尾空格、大小写不敏感、需与源名称完全相等。
+   *
+   * @param string $feedName Raw feed name
+   * @param mixed  $blacklist Newline separated blacklist (may be null/string)
+   */
+  public static function feedNameInBlacklist(string $feedName, mixed $blacklist): bool
+  {
+    if (!is_string($blacklist) || $blacklist === '') {
+      return false;
+    }
+
+    $needle = self::normalizeBlacklistLine($feedName);
+    if ($needle === '') {
+      return false;
+    }
+
+    foreach (preg_split('/\r\n|\r|\n/', $blacklist) ?: [] as $line) {
+      if (self::normalizeBlacklistLine($line) === $needle) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Normalize a single blacklist line / feed name for comparison.
+   * Trims surrounding whitespace and lowercases (multibyte aware when available).
+   * 归一化用于比较的单行文本：去首尾空白并转小写（可用时按多字节处理）。
+   */
+  private static function normalizeBlacklistLine(string $value): string
+  {
+    $value = trim($value);
+    if ($value === '') {
+      return '';
+    }
+    if (function_exists('mb_strtolower')) {
+      return mb_strtolower($value, 'UTF-8');
+    }
+    return strtolower($value);
   }
 
   /**
@@ -111,6 +203,8 @@ final class ArticleSummaryExtension extends Minz_Extension
       $oai_model = Minz_Request::param('oai_model', '');
       $oai_prompt = Minz_Request::param('oai_prompt', '');
       $oai_provider = Minz_Request::param('oai_provider', '');
+      $oai_auto_summary = Minz_Request::paramBoolean('oai_auto_summary');
+      $oai_summary_blacklist = Minz_Request::param('oai_summary_blacklist', '');
       
       // If prompt is empty string, set to null so default can be applied
       // 如果提示词为空字符串，则设置为null以便应用默认值
@@ -125,6 +219,8 @@ final class ArticleSummaryExtension extends Minz_Extension
       FreshRSS_Context::$user_conf->oai_model = $oai_model;
       FreshRSS_Context::$user_conf->oai_prompt = $oai_prompt;
       FreshRSS_Context::$user_conf->oai_provider = $oai_provider;
+      FreshRSS_Context::$user_conf->oai_auto_summary = $oai_auto_summary;
+      FreshRSS_Context::$user_conf->oai_summary_blacklist = trim($oai_summary_blacklist);
       
       // Save the configuration
       // 保存配置

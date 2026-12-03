@@ -12,6 +12,14 @@ if (document.readyState && document.readyState !== 'loading') {
 }
 
 /**
+ * Per-article summary state, keyed by entry id.
+ * Values: 'loading' | 'done' | 'error'.
+ * Used to avoid summarizing the same article twice (auto trigger).
+ * 按文章 id 记录的总结状态，用于避免自动总结重复触发。
+ */
+var summaryStates = {};
+
+/**
  * Configure event listeners for summarize buttons
  * 为总结按钮配置事件监听器
  */
@@ -30,6 +38,37 @@ function configureSummarizeButtons() {
       }
     }
   }, false);
+
+  // Auto-summarize when an article is opened (normal view only).
+  // FreshRSS dispatches 'freshrss:openArticle' on the .flux element when it
+  // becomes the currently active article.
+  // 普通视图中打开文章时自动总结：FreshRSS 在文章成为当前项时于 .flux 上派发该事件。
+  document.addEventListener('freshrss:openArticle', function (e) {
+    maybeAutoSummarize(e.target);
+  }, false);
+}
+
+/**
+ * Auto-summarize an article if eligible and not already handled.
+ * 若文章可自动总结且尚未处理，则自动开始总结。
+ *
+ * @param {HTMLElement} fluxEl - The .flux element that was opened
+ */
+function maybeAutoSummarize(fluxEl) {
+  if (!fluxEl || typeof context === 'undefined' || context.current_view !== 'normal') {
+    return;
+  }
+  var btn = fluxEl.querySelector('.oai-summary-btn');
+  if (!btn || btn.dataset.auto !== '1') {
+    return;
+  }
+  var entryId = btn.dataset.entry || null;
+  // Skip if already loading or done. On 'error' we retry automatically (per spec).
+  // 若正在加载或已完成则跳过；'error' 状态下重新打开自动重试。
+  if (entryId !== null && summaryStates[entryId] && summaryStates[entryId] !== 'error') {
+    return;
+  }
+  summarizeButtonClick(btn);
 }
 
 /**
@@ -62,11 +101,15 @@ function setOaiState(container, statusType, statusMsg, summaryText) {
     content.innerHTML = statusMsg;
     button.disabled = false;
   } else {
-    // Success state
-    // 成功状态
-    container.classList.remove('oai-loading');
+    // Streaming / success state.
+    // IMPORTANT: do NOT remove 'oai-loading' until the stream is finished.
+    // While streaming we call this on every chunk; removing the class here
+    // would let the user click again and fire a duplicate request.
+    // 流式/成功状态：流未结束前不要移除 oai-loading，
+    // 否则流式过程中可再次点击导致重复请求。
     container.classList.remove('oai-error');
-    if (statusMsg === 'finish'){
+    if (statusMsg === 'finish') {
+      container.classList.remove('oai-loading');
       button.disabled = false;
     }
   }
@@ -86,10 +129,14 @@ function setOaiState(container, statusType, statusMsg, summaryText) {
  */
 async function summarizeButtonClick(target) {
   var container = target.parentNode;
-  
-  // Prevent multiple requests while loading
-  // 加载时防止多次请求
-  if (container.classList.contains('oai-loading')) {
+  var entryId = target.dataset ? target.dataset.entry : null;
+
+  // Prevent multiple requests while loading.
+  // Check both the CSS class and the recorded state, because the class is a
+  // rendering concern while the state is the source of truth.
+  // 防止加载中重复请求：同时检查 CSS 类与状态表（状态表为准）。
+  if (container.classList.contains('oai-loading') ||
+      (entryId && summaryStates[entryId] === 'loading')) {
     return;
   }
 
@@ -97,6 +144,7 @@ async function summarizeButtonClick(target) {
   // 设置加载状态
   const loadingText = container.querySelector('.oai-summary-btn').dataset.loadingText;
   setOaiState(container, 1, loadingText, null);
+  setSummaryState(container, 'loading');
 
   // Get the request URL and prepare data
   // 获取请求URL并准备数据
@@ -129,6 +177,7 @@ async function summarizeButtonClick(target) {
     // 处理错误响应
     if (xresp.response.error) {
       setOaiState(container, 2, xresp.response.data, null);
+      setSummaryState(container, 'error');
     } else {
       // Parse parameters returned by PHP
       // 解析PHP返回的参数
@@ -153,6 +202,22 @@ async function summarizeButtonClick(target) {
                     error.message || 
                     'Request Failed';
     setOaiState(container, 2, errorMsg, null);
+    setSummaryState(container, 'error');
+  }
+}
+
+/**
+ * Record the summary state for the article this container belongs to.
+ * 记录该容器所属文章的总结状态。
+ *
+ * @param {HTMLElement} container - The summary container element
+ * @param {string} state - 'loading' | 'done' | 'error'
+ */
+function setSummaryState(container, state) {
+  const btn = container.querySelector('.oai-summary-btn');
+  const entryId = btn && btn.dataset ? btn.dataset.entry : null;
+  if (entryId) {
+    summaryStates[entryId] = state;
   }
 }
 
@@ -200,6 +265,7 @@ async function sendOpenAIRequest(container, oaiParams) {
         // Complete the summary process
         // 完成总结过程
         setOaiState(container, 0, 'finish', null);
+        setSummaryState(container, 'done');
         break;
       }
       
@@ -303,6 +369,7 @@ async function sendOllamaRequest(container, oaiParams){
         // Complete the summary process
         // 完成总结过程
         setOaiState(container, 0, 'finish', null);
+        setSummaryState(container, 'done');
         break;
       }
       
@@ -386,6 +453,7 @@ async function sendGeminiRequest(container, oaiParams) {
       const { done, value } = await reader.read();
       if (done) {
         setOaiState(container, 0, 'finish', null);
+        setSummaryState(container, 'done');
         break;
       }
 

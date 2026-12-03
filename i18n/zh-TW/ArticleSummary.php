@@ -10,7 +10,12 @@ return array(
         'save' => '儲存',
         'openai' => 'OpenAI',
         'ollama' => 'Ollama',
-        'gemini' => 'Gemini'
+        'gemini' => 'Gemini',
+        'auto_summary' => '打開文章時自動總結',
+        'auto_summary_help' => '開啟後，在普通視圖中打開文章時會自動開始總結。',
+        'blacklist' => '自動總結黑名單（來源名稱，每行一條）',
+        'blacklist_placeholder' => "例如：\n標題黨日報\n某來源名稱",
+        'blacklist_help' => '名稱與某一行完全相同的來源不會被自動總結（手動「總結」按鈕仍可使用）。匹配不區分大小寫。'
     ),
     'button' => array(
         'summarize' => '總結'
