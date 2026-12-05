@@ -25,6 +25,17 @@ if (!class_exists('FreshRSS_Context')) {
     }
 }
 
+if (!class_exists('FreshRSS_Feed')) {
+    class FreshRSS_Feed {
+        public function name(bool $raw = false): string {
+            return '';
+        }
+        public function id(): int {
+            return 0;
+        }
+    }
+}
+
 if (!class_exists('FreshRSS_Entry')) {
     class FreshRSS_Entry {
         public function id(): string {
@@ -40,6 +51,9 @@ if (!class_exists('FreshRSS_Entry')) {
             return '';
         }
         public function _content(string $content): void {
+        }
+        public function feed(): ?FreshRSS_Feed {
+            return null;
         }
     }
 }
@@ -89,12 +103,20 @@ if (!class_exists('Minz_ActionController')) {
 
 if (!class_exists('Minz_Request')) {
     class Minz_Request {
+        public static array $params = [];
+        public static bool $isPost = false;
+        public static array $paramBoolean = [];
+
         public static function param(string $name, $default = null) {
-            return $default;
+            return self::$params[$name] ?? $default;
         }
         
         public static function isPost(): bool {
-            return false;
+            return self::$isPost;
+        }
+
+        public static function paramBoolean(string $name): bool {
+            return (bool)(self::$paramBoolean[$name] ?? false);
         }
     }
 }

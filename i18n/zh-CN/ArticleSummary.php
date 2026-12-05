@@ -10,7 +10,12 @@ return array(
         'save' => '保存',
         'openai' => 'OpenAI',
         'ollama' => 'Ollama',
-        'gemini' => 'Gemini'
+        'gemini' => 'Gemini',
+        'auto_summary' => '打开文章时自动总结',
+        'auto_summary_help' => '开启后，在普通视图中打开文章时会自动开始总结。',
+        'blacklist' => '自动总结黑名单（源名称，每行一条）',
+        'blacklist_placeholder' => "例如：\n标题党日报\n某来源名称",
+        'blacklist_help' => '名称与某一行完全相同的来源不会被自动总结（手动“总结”按钮仍可使用）。匹配不区分大小写。'
     ),
     'button' => array(
         'summarize' => '总结'
