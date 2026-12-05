@@ -2,10 +2,16 @@
   "name": "ArticleSummary",
   "author": "Liang",
   "description": "Generate article summaries using OpenAI-compatible language model APIs. Supports both OpenAI and Ollama providers with a user-friendly configuration interface.",
-  "version": "0.5.2",
+  "version": "0.6.0",
   "entrypoint": "ArticleSummary",
   "type": "user",
   "changelog": {
+    "0.6.0": [
+      "新增：打开文章时自动开始总结（可关闭）",
+      "新增：自动总结的来源黑名单，每行一个来源名称",
+      "新增：可折叠的思考过程展示，含 spinner、计时与末行实时预览",
+      "优化：收到上游首个响应时立即清除加载占位提示"
+    ],
     "0.5.2": [
       "修复了删除旧提示词后不会恢复默认提示词的问题",
       "当用户清空提示词并保存时，自动应用默认提示词"

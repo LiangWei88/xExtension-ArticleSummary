@@ -107,6 +107,13 @@ This project is licensed under the MIT License. See the [LICENSE](LICENSE) file 
 - Inspired by the need for efficient article summarization tools.
 
 ## History
+- Version: 0.6.0 (2026-12-05)
+  > **New Features**:
+  > - **Auto-Summarize on Open**: Optionally start summarizing as soon as an article is opened in the normal view, with duplicate-request protection.
+  > - **Feed Blacklist**: Exclude feeds by name from automatic summarization; the manual summarize button still works for them.
+  > - **Collapsible Thinking Block**: Displays the model's reasoning (`reasoning_content`) above the summary, with a spinner, live elapsed timer, and a single-line preview of the latest thinking text; click to expand the full reasoning.
+  > - Clears the loading placeholder as soon as the first upstream chunk arrives.
+
 - Version: 0.5.2 (2026-01-13)
   > **Bug Fix**: Fixed issue where default prompt was not being restored after deleting old prompt
   > - Added logic to set prompt to null when empty string is submitted
