@@ -56,6 +56,102 @@
   line-height: 1.6;
 }
 
+/* Collapsible thinking block (above the answer).
+   Collapsed: 💭 spinner 思考中… 1.5s <last line> ▸
+   Expanded:  header without preview + full thinking text below. */
+.oai-reasoning-line {
+  margin-bottom: 0.7em;
+  font-size: 0.88em;
+  color: var(--oai-text-color, #333);
+  opacity: 0.7;
+}
+
+.oai-reasoning-head {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  padding-left: 0.2em;
+  cursor: pointer;
+  user-select: none;
+  /* Collapsed preview must stay on one line. */
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.oai-reasoning-head:hover {
+  opacity: 1;
+}
+
+.oai-reasoning-icon {
+  flex: 0 0 auto;
+}
+
+.oai-reasoning-label {
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.oai-reasoning-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-style: italic;
+  opacity: 0.85;
+}
+
+/* Arrow indicator */
+.oai-reasoning-toggle {
+  flex: 0 0 auto;
+  width: 1em;
+  text-align: center;
+  opacity: 0.7;
+}
+
+/* Spinner shown only while the model is still thinking. */
+.oai-reasoning-spinner {
+  flex: 0 0 auto;
+  width: 0.75em;
+  height: 0.75em;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: oai-spin 0.8s linear infinite;
+}
+
+/* Once the answer starts: freeze the animation, keep the row. */
+.oai-reasoning-done .oai-reasoning-spinner {
+  animation: none;
+  border-top-color: currentColor;
+  opacity: 0.45;
+}
+
+/* Collapsible body: hidden by default, no height cap when expanded. */
+.oai-reasoning-body {
+  display: none;
+  margin-top: 0.5em;
+  padding-left: 1.4em;
+  white-space: pre-wrap;
+  font-style: italic;
+  opacity: 0.85;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.oai-reasoning-open .oai-reasoning-body {
+  display: block;
+}
+
+/* When expanded, hide the one-line preview to avoid duplicating content. */
+.oai-reasoning-open .oai-reasoning-text {
+  display: none;
+}
+
+@keyframes oai-spin {
+  to { transform: rotate(360deg); }
+}
+
 .oai-summary-content h1,
 .oai-summary-content h2,
 .oai-summary-content h3,
@@ -111,6 +207,25 @@
 /* Error state */
 .oai-error .oai-summary-content {
   color: #ef4444;
+}
+
+/* Configuration page helpers */
+.oai-form .checkbox-label,
+label.checkbox-label {
+  display: block;
+  margin-top: 1em;
+  cursor: pointer;
+}
+
+label.checkbox-label input[type="checkbox"] {
+  margin-right: 0.4em;
+  vertical-align: middle;
+}
+
+p.help {
+  font-size: 0.85em;
+  opacity: 0.75;
+  margin: 0.2em 0 0.8em;
 }
 
 @keyframes spin {

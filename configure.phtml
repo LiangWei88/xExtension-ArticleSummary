@@ -4,6 +4,8 @@ $oai_key = FreshRSS_Context::$user_conf->oai_key;
 $oai_model = FreshRSS_Context::$user_conf->oai_model;
 $oai_prompt = FreshRSS_Context::$user_conf->oai_prompt;
 $oai_provider = FreshRSS_Context::$user_conf->oai_provider ?: 'openai'; // Default to OpenAI
+$oai_auto_summary = FreshRSS_Context::$user_conf->oai_auto_summary ?? false;
+$oai_summary_blacklist = FreshRSS_Context::$user_conf->oai_summary_blacklist ?? '';
 ?>
 <form action="<?php echo _url('extension', 'configure', 'e', urlencode($this->getName())); ?>" method="post">
   <input type="hidden" name="_csrf" value="<?php echo FreshRSS_Auth::csrfToken(); ?>" />
@@ -27,6 +29,17 @@ $oai_provider = FreshRSS_Context::$user_conf->oai_provider ?: 'openai'; // Defau
     <label for="oai_prompt"><?php echo _t('ArticleSummary.config.prompt'); ?></label>
     <textarea name="oai_prompt" id="oai_prompt"
       placeholder="<?php echo _t('ArticleSummary.config.default_prompt'); ?>"><?php echo $oai_prompt; ?></textarea>
+
+    <label for="oai_auto_summary" class="checkbox-label">
+      <input type="checkbox" name="oai_auto_summary" id="oai_auto_summary" value="1" <?php echo $oai_auto_summary ? 'checked' : ''; ?>>
+      <?php echo _t('ArticleSummary.config.auto_summary'); ?>
+    </label>
+    <p class="help"><?php echo _t('ArticleSummary.config.auto_summary_help'); ?></p>
+
+    <label for="oai_summary_blacklist"><?php echo _t('ArticleSummary.config.blacklist'); ?></label>
+    <textarea name="oai_summary_blacklist" id="oai_summary_blacklist"
+      placeholder="<?php echo _t('ArticleSummary.config.blacklist_placeholder'); ?>"><?php echo htmlspecialchars((string)$oai_summary_blacklist, ENT_QUOTES, 'UTF-8'); ?></textarea>
+    <p class="help"><?php echo _t('ArticleSummary.config.blacklist_help'); ?></p>
   </div>
   <hr />
   <button type="submit"><?php echo _t('ArticleSummary.config.save'); ?></button>
